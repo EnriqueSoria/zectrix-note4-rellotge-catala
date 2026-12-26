@@ -1,0 +1,272 @@
+diff --git a/include/display.h b/include/display.h
+index 37dadbb..d2d8e7e 100644
+--- a/include/display.h
++++ b/include/display.h
+@@ -58,6 +58,9 @@ typedef struct theBrand {
+  * @return none
+  */
+ void display_init(void);
++#ifdef BOARD_ZECTRIX_NOTE4
++bool display_local_clock_bmp(const uint8_t *bmp);
++#endif
+ 
+ uint8_t tca9535_interrupt_clear();
+ void config_bma530_interrupt();
+diff --git a/lib/trmnl/src/api-client/request_headers.cpp b/lib/trmnl/src/api-client/request_headers.cpp
+index 5339b8e..cd08f7e 100644
+--- a/lib/trmnl/src/api-client/request_headers.cpp
++++ b/lib/trmnl/src/api-client/request_headers.cpp
+@@ -75,4 +75,4 @@ String formatHeaders(const HttpHeaderList &headers) {
+   return out;
+ }
+ 
+-void logHeaders(const HttpHeaderList &headers) { Log_info("Added headers:\n%s", formatHeaders(headers).c_str()); }
++void logHeaders(const HttpHeaderList &headers) { Log_info("Request headers configured (values omitted)"); }
+diff --git a/platformio.ini b/platformio.ini
+index d6c672c..d257f80 100644
+--- a/platformio.ini
++++ b/platformio.ini
+@@ -229,6 +229,12 @@ build_flags =
+ 	${env:zectrix_base.build_flags}
+ 	-D BOARD_ZECTRIX_NOTE4C
+ 
++[env:zectrix_note4_clock]
++extends = env:zectrix_note4
++build_flags =
++	${env:zectrix_note4.build_flags}
++	-D NOTE4_LOCAL_CLOCK
++
+ 
+ [env:xteink_x4]
+ extends = env:esp32-c3-devkitc-02
+diff --git a/src/api-client/display.cpp b/src/api-client/display.cpp
+index 3f6916f..0b8b390 100644
+--- a/src/api-client/display.cpp
++++ b/src/api-client/display.cpp
+@@ -64,7 +64,7 @@ ApiDisplayResult fetchApiDisplay(ApiDisplayInputs &apiDisplayInputs) {
+                                ? location
+                                : (apiDisplayInputs.baseUrl + location);
+         https->begin(redirectUrl);
+-        Log_info("Redirected to: %s", redirectUrl.c_str());
++        Log_info("Connection detail omitted from logs");
+         https->setTimeout(15000);
+         https->setConnectTimeout(15000);
+         addHeaders(*https, apiDisplayInputs);
+@@ -89,7 +89,7 @@ ApiDisplayResult fetchApiDisplay(ApiDisplayInputs &apiDisplayInputs) {
+       size_t size = https->getSize();
+       Log_info("Content size: %d", size);
+       Log_info("Free heap size: %" PRIu32, ESP.getMaxAllocHeap());
+-      Log_info("Payload - %s", payload.c_str());
++      Log_info("Connection detail omitted from logs");
+ 
+       auto apiResponse = parseResponse_apiDisplay(payload);
+ 
+diff --git a/src/api-client/setup.cpp b/src/api-client/setup.cpp
+index 180ef93..b3b70e8 100644
+--- a/src/api-client/setup.cpp
++++ b/src/api-client/setup.cpp
+@@ -55,7 +55,7 @@ ApiSetupResult fetchApiSetup(ApiSetupInputs &apiSetupInputs) {
+                       String payload = https->getString();
+                       size_t size = https->getSize();
+                       Log_info("Content size: %d", size);
+-                      Log_info("Payload - %s", payload.c_str());
++                      Log_info("Connection detail omitted from logs");
+ 
+                       auto apiResponse = parseResponse_apiSetup(payload);
+ 
+diff --git a/src/api-client/submit_log.cpp b/src/api-client/submit_log.cpp
+index f460029..d1829f6 100644
+--- a/src/api-client/submit_log.cpp
++++ b/src/api-client/submit_log.cpp
+@@ -35,7 +35,7 @@ bool submitLogToApi(LogApiInput &input, const char *api_url) {
+       https.setTimeout(15000);
+       https.setConnectTimeout(15000);
+ 
+-      Log_info("Send log - |%s|", payload.c_str());
++      Log_info("Connection detail omitted from logs");
+ 
+                     // start connection and send HTTP header
+       int httpCode = https.POST(payload);
+diff --git a/src/bl.cpp b/src/bl.cpp
+index 6263076..e9ea73e 100644
+--- a/src/bl.cpp
++++ b/src/bl.cpp
+@@ -1411,7 +1411,7 @@ ApiDisplayInputs loadApiDisplayInputs(Preferences &preferences)
+ 
+   inputs.baseUrl = preferences.getString(PREFERENCES_API_URL, API_BASE_URL);
+ 
+-  Log.info("%s [%d]: baseUrl from preferences: %s\r\n", __FILE__, __LINE__, inputs.baseUrl.c_str());
++  Log_info("Connection detail omitted from logs");
+ 
+   char wakeupReasonString[32] = {0};
+   if (parseWakeupReasonToStr(wakeupReasonString, sizeof(wakeupReasonString), (esp_sleep_source_t)wakeup_reason))
+@@ -1426,7 +1426,7 @@ ApiDisplayInputs loadApiDisplayInputs(Preferences &preferences)
+   if (preferences.isKey(PREFERENCES_API_KEY))
+   {
+     inputs.apiKey = preferences.getString(PREFERENCES_API_KEY, PREFERENCES_API_KEY_DEFAULT);
+-    Log.info("%s [%d]: %s key exists. Value - %s\r\n", __FILE__, __LINE__, PREFERENCES_API_KEY, inputs.apiKey.c_str());
++    Log_info("Connection detail omitted from logs");
+   }
+   else
+   {
+@@ -1705,7 +1705,7 @@ static https_request_err_e downloadAndShow()
+                 redirectUrl = origin + location;
+               }
+               https.begin(redirectUrl);
+-              Log_info("Redirected to: %s", redirectUrl.c_str());
++              Log_info("Connection detail omitted from logs");
+               https.setReuse(false); 
+               https.setTimeout(15000);
+               https.setConnectTimeout(15000);
+@@ -2011,7 +2011,7 @@ https_request_err_e handleApiDisplayResponse(ApiDisplayResponse &apiResponse)
+ 
+       if (image_url.length() > 0)
+       {
+-        Log.info("%s [%d]: image_url: %s\r\n", __FILE__, __LINE__, image_url.c_str());
++        Log_info("Connection detail omitted from logs");
+         Log.info("%s [%d]: image url end with: %d\r\n", __FILE__, __LINE__, image_url.endsWith("/setup-logo.bmp"));
+ 
+         image_url.toCharArray(filename, image_url.length() + 1);
+@@ -2134,7 +2134,7 @@ https_request_err_e handleApiDisplayResponse(ApiDisplayResponse &apiResponse)
+           String image_url = apiResponse.image_url;
+           if (image_url.length() > 0)
+           {
+-            Log.info("%s [%d]: image_url: %s\r\n", __FILE__, __LINE__, image_url.c_str());
++            Log_info("Connection detail omitted from logs");
+             Log.info("%s [%d]: image url end with: %d\r\n", __FILE__, __LINE__, image_url.endsWith("/setup-logo.bmp"));
+ 
+             image_url.toCharArray(filename, image_url.length() + 1);
+@@ -2231,7 +2231,7 @@ https_request_err_e handleApiDisplayResponse(ApiDisplayResponse &apiResponse)
+           String image_url = apiResponse.image_url;
+           if (image_url.length() > 0)
+           {
+-            Log.info("%s [%d]: image_url: %s\r\n", __FILE__, __LINE__, image_url.c_str());
++            Log_info("Connection detail omitted from logs");
+             Log.info("%s [%d]: image url end with: %d\r\n", __FILE__, __LINE__, image_url.endsWith("/setup-logo.bmp"));
+ 
+             image_url.toCharArray(filename, image_url.length() + 1);
+@@ -2451,7 +2451,7 @@ https_request_err_e handleApiDisplayResponse(ApiDisplayResponse &apiResponse)
+           uint64_t rate = apiResponse.refresh_rate;
+           if (image_url.length() > 0)
+           {
+-            Log.info("%s [%d]: image_url: %s\r\n", __FILE__, __LINE__, image_url.c_str());
++            Log_info("Connection detail omitted from logs");
+             Log.info("%s [%d]: image url end with: %d\r\n", __FILE__, __LINE__, image_url.endsWith("/setup-logo.bmp"));
+ 
+             image_url.toCharArray(filename, image_url.length() + 1);
+@@ -2730,7 +2730,7 @@ bool submitLogString(const char *log_buffer)
+   if (preferences.isKey(PREFERENCES_API_KEY))
+   {
+     api_key = preferences.getString(PREFERENCES_API_KEY, PREFERENCES_API_KEY_DEFAULT);
+-    Log_info("%s key exists. Value - %s", PREFERENCES_API_KEY, api_key.c_str());
++    Log_info("Connection detail omitted from logs");
+   }
+   else
+   {
+@@ -2775,7 +2775,7 @@ static void submitStoredLogs(void)
+   if (preferences.isKey(PREFERENCES_API_KEY))
+   {
+     api_key = preferences.getString(PREFERENCES_API_KEY, PREFERENCES_API_KEY_DEFAULT);
+-    Log.info("%s [%d]: %s key exists. Value - %s\r\n", __FILE__, __LINE__, PREFERENCES_API_KEY, api_key.c_str());
++    Log_info("Connection detail omitted from logs");
+   }
+   else
+   {
+diff --git a/src/display.cpp b/src/display.cpp
+index 65b6e88..8b639c7 100644
+--- a/src/display.cpp
++++ b/src/display.cpp
+@@ -394,6 +394,18 @@ void display_init(void)
+     Log_info("dev module end");
+ }
+ 
++#ifdef BOARD_ZECTRIX_NOTE4
++bool display_local_clock_bmp(const uint8_t *bmp)
++{
++    if (bbep.allocBuffer() != BBEP_SUCCESS) return false;
++    bbep.fillScreen(BBEP_WHITE);
++    const bool decoded = bbep.loadBMP(bmp, 0, 0, BBEP_WHITE, BBEP_BLACK) == BBEP_SUCCESS;
++    const bool refreshed = decoded && display_update_epaper(REFRESH_FULL, true);
++    bbep.freeBuffer();
++    return refreshed;
++}
++#endif
++
+ #ifdef BOARD_TRMNL_X
+ 
+ #define TCA9535_INT 38
+diff --git a/src/main.cpp b/src/main.cpp
+index 6c3402a..f31b17d 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -6,6 +6,7 @@
+ #include "qa.h"
+ #ifdef BOARD_ZECTRIX
+ #include "zectrix.h"
++#include "note4_local_clock.h"
+ #endif
+ 
+ #ifdef BOARD_TRMNL_X
+@@ -81,6 +82,9 @@ void setup() {
+   }
+ #endif
+   esp_ota_mark_app_valid_cancel_rollback();
++#ifdef NOTE4_LOCAL_CLOCK
++  note4_local_clock_start();
++#endif
+   bl_init();
+ }
+ #endif // !BOARD_TRMNL_X
+diff --git a/src/services/device_setup.cpp b/src/services/device_setup.cpp
+index 9ea8211..f87d536 100644
+--- a/src/services/device_setup.cpp
++++ b/src/services/device_setup.cpp
+@@ -83,7 +83,7 @@ void DeviceSetup::performApiSetup() {
+     Log.info("%s [%d]: status OK.\r\n", __FILE__, __LINE__);
+ 
+     String api_key = apiResponse.api_key;
+-    Log.info("%s [%d]: API key - %s\r\n", __FILE__, __LINE__, api_key.c_str());
++    Log_info("Connection detail omitted from logs");
+     _persistence.writeString(PREFERENCES_API_KEY, api_key.c_str());
+     Log.info("%s [%d]: api key saved in the preferences\r\n", __FILE__, __LINE__);
+ 
+@@ -93,7 +93,7 @@ void DeviceSetup::performApiSetup() {
+     Log.info("%s [%d]: friendly ID saved in the preferences\r\n", __FILE__, __LINE__);
+ 
+     _result.imageUrl = apiResponse.image_url;
+-    Log.info("%s [%d]: image_url - %s\r\n", __FILE__, __LINE__, _result.imageUrl.c_str());
++    Log_info("Connection detail omitted from logs");
+ 
+     _result.message = apiResponse.message;
+     Log.info("%s [%d]: message - %s\r\n", __FILE__, __LINE__, _result.message.c_str());
+@@ -116,7 +116,7 @@ void DeviceSetup::performApiSetup() {
+  *        outcome and FRIENDLY_ID screen fields
+  */
+ void DeviceSetup::downloadSetupImage() {
+-  Log.info("%s [%d]: filename - %s\r\n", __FILE__, __LINE__, _result.imageUrl.c_str());
++  Log_info("Connection detail omitted from logs");
+ 
+   _result.outcome = DeviceSetupOutcome::ImageDownloadError;
+ 
+@@ -130,7 +130,7 @@ void DeviceSetup::downloadSetupImage() {
+     https->setTimeout(15000);
+     https->setConnectTimeout(15000);
+ 
+-    Log.info("%s [%d]: [HTTPS] Request to %s\r\n", __FILE__, __LINE__, _result.imageUrl.c_str());
++    Log_info("Connection detail omitted from logs");
+     Log.info("%s [%d]: [HTTPS] GET..\r\n", __FILE__, __LINE__);
+ 
+     int httpCode = https->GET();
+diff --git a/src/services/firmware_update.cpp b/src/services/firmware_update.cpp
+index afc8e6e..801052b 100644
+--- a/src/services/firmware_update.cpp
++++ b/src/services/firmware_update.cpp
+@@ -35,7 +35,7 @@ bool FirmwareUpdateService::isUpdateDue(bool update_firmware, const String &firm
+   }
+ 
+   firmware_url.toCharArray(_firmwareUrl, sizeof(_firmwareUrl));
+-  Log_info("%s [%d]: firmware_url: %s\r\n", __FILE__, __LINE__, _firmwareUrl);
++  Log_info("Connection detail omitted from logs");
+ 
+   uint32_t now = _clock.getTime();
+   if (!otaAttemptDue(now, otaLastAttempt(_persistence))) {
